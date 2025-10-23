@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>学生成绩管理</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <style>
+        .score-input{width:80px;text-align:center}
+        .tool-bar{display:flex;gap:15px;margin-bottom:15px}
+        select.teacher-select{width:120px;font-size:14px}
+    </style>
+</head>
+<body>
+    <header class="top-bar">
+        <h1>学生成绩管理 - <span id="stuName"></span></h1>
+        <button class="btn-logout" onclick="history.back()">返回</button>
+    </header>
+
+    <main class="wrap">
+        <div class="tool-bar">
+            <input id="searchIpt" placeholder="课程代码/课程名称/教师姓名">
+            <button class="btn btn-primary" onclick="search()">查询</button>
+        </div>
+        <div id="saveStatus" style="margin-bottom:8px;height:20px;font-size:13px;color:#67c23a;"></div>
+        <table id="scoreTable">
+            <thead>
+                <tr>
+                    <th>课程代码</th>
+                    <th>课程名称</th>
+                    <th>任课教师</th>
+                    <th>成绩</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div id="empty" class="empty">暂无成绩数据</div>
+    </main>
+
+    <!-- 自动消失弹窗 -->
+<style>
+#autoToast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 24px;border-radius:8px;font-size:14px;color:#fff;z-index:3000;transition:opacity .3s;pointer-events:none}
+#autoToast.ok{background:#67c23a}
+#autoToast.err{background:#f56c6c}
+</style>
+<div id="autoToast" style="display:none;opacity:0"></div>
+<script>
+function toast(msg, ok = true) {
+    const box = document.getElementById('autoToast');
+    box.textContent = msg;
+    box.className = ok ? 'ok' : 'err';
+    box.style.display = 'block';
+    box.style.opacity = '1';
+    setTimeout(() => {
+        box.style.opacity = '0';
+        setTimeout(() => box.style.display = 'none', 300);
+    }, 2000);
+}
+</script>
+
+    <script>
+        const stuId = '{{ stu_id }}';
+        let allRows = [];        
+        let teacherMap = {};      
+
+        
+        async function loadScores() {
+            const res = await fetch(`/api/admin/student/${stuId}/scores`);
+            allRows = await res.json();
+           
+            const courseSet = [...new Set(allRows.map(r => r['课程代码']))];
+            await Promise.all(courseSet.map(async c => {
+                teacherMap[c] = await fetch(`/api/course/${c}/teachers`).then(r => r.json());
+            }));
+            render(allRows);
+        }
+
+        /* 2. 渲染表格 */
+        function render(rows) {
+            const body = document.querySelector('#scoreTable tbody');
+            const empty = document.getElementById('empty');
+            body.innerHTML = '';
+            if (!rows.length) { empty.style.display = 'block'; return; }
+            empty.style.display = 'none';
+            body.innerHTML = rows.map(r => {
+            const teachers = teacherMap[r['课程代码']] || [];
+            // ① 永远保留“无”选项（空值）
+            const noneOpt = '<option value="">无</option>';
+            // ② 真实老师列表
+            const opts = teachers.map(t =>
+                `<option value="${t.id}" ${t.id === r['老师ID'] ? 'selected' : ''}>${t.t_name}</option>`).join('');
+            return `
+            <tr>
+                <td>${r['课程代码']}</td>
+                <td>${r['课程名称']}</td>
+                <td>
+                    <select class="teacher-select" id="t_${r['课程代码']}">
+                        ${noneOpt}
+                        ${opts}
+                    </select>
+                    <button class="btn-small" onclick="saveTeacher('${r['课程代码']}')">保存</button>
+                </td>
+                <td>
+                    <input class="score-input" type="number" min="0" max="100"
+                        value="${r['成绩'] === '' ? '' : r['成绩']}"
+                        onchange="updateScore('${r['课程代码']}', this.value)">
+                </td>
+            </tr>`;
+    }).join('');
+}
+
+       /* 保存成功后，立即更新本地缓存并重新渲染 */
+async function saveTeacher(courseId) {
+    const select = document.getElementById(`t_${courseId}`);
+    const teacherId = select.value;          // 当前选值
+    const row      = allRows.find(r => r['课程代码'] === courseId);
+    const score    = row ? row['成绩'] : '';
+
+    await fetch('/api/admin/student/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            学号: stuId,
+            课程代码: courseId,
+            teacher_id: teacherId,   // 空也发
+            成绩: score
+        })
+    });
+    toast('✅ 已保存');
+    await reloadRow(courseId);
+}
+
+/* 只拉这一门课的最新记录，替换 allRows 并重新渲染 */
+async function reloadRow(courseId) {
+    const [fresh] = await fetch(`/api/admin/student/${stuId}/scores?course=${courseId}`).then(r => r.json());
+    const idx = allRows.findIndex(r => r['课程代码'] === courseId);
+    if (idx >= 0) allRows[idx] = fresh;
+    search();   // 重新渲染（保持搜索条件）
+}
+
+async function updateScore(courseId, score) {
+
+    const row = allRows.find(r => r['课程代码'] === courseId);
+    const teacherId = row ? row['老师ID'] : '';  
+
+   
+    try {
+        const res = await fetch('/api/admin/student/score', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                学号: stuId,
+                课程代码: courseId,
+                teacher_id: teacherId,   // ✅ 必须带
+                成绩: score
+            })
+        });
+        if (!res.ok) throw new Error('');
+        toast('✅ 成绩已保存');
+        await reloadRow(courseId);
+    } catch (e) {
+        toast('❌ 成绩保存失败', false);
+    }
+}
+
+
+async function reloadRow(courseId) {
+   
+    const [fresh] = await fetch(`/api/admin/student/${stuId}/scores?course=${courseId}`).then(r => r.json());
+  
+    const idx = allRows.findIndex(r => r['课程代码'] === courseId);
+    if (idx >= 0) allRows[idx] = fresh;
+   
+    search();
+}
+
+        /* 4. 搜索过滤 */
+        function search() {
+            const kw = document.getElementById('searchIpt').value.trim().toLowerCase();
+            if (!kw) return render(allRows);
+            const filtered = allRows.filter(r =>
+                r['课程代码'].toLowerCase().includes(kw) ||
+                r['课程名称'].toLowerCase().includes(kw) ||
+                r['任课教师'].toLowerCase().includes(kw)
+            );
+            render(filtered);
+        }
+
+        /* 5. 页面入口 */
+        loadScores();
+    </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教师成绩管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}">
+</head>
+<body >
+    <div class="container">
+        <aside class="sidebar">
+            <li class="logout-btn" onclick="logout()">🚪 退出登录</li>
+            <li class="teacher-info-btn" onclick="backToTeacherInfo()">👈 教师信息</li>
+            <h2>我的课程</h2>
+            <ul class="course-list" id="courseList"></ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- 教师信息 -->
+            <section class="teacher-info" id="teacherInfo">
+                <h1>教师信息</h1>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">姓名</span>
+                        <span class="info-value" id="teacherName">加载中...</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">职工号</span>
+                        <span class="info-value" id="teacherId">加载中...</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">联系方式</span>
+                        <div class="info-value">
+                            <input type="tel" id="teacherPhone" placeholder="请输入联系方式">
+                            <button class="btn btn-small btn-primary"  id="updateContactBtn" onclick="updateContact()">更新</button>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">邮箱</span>
+                        <div class="info-value">
+                            <input type="email" id="teacherEmail" placeholder="请输入邮箱">
+                            <button class="btn btn-small btn-primary" id="updateEmailBtn" onclick="updateEmail()">更新</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+
+            <!-- 课程管理 -->
+            <section class="course-management" id="courseManagement" style="display:none;">
+                <div class="course-header">
+                    <h2 class="course-title" id="currentCourseTitle">课程管理</h2>
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" onclick="importStudentList()"><span>📥</span> 导入学生列表</button>
+                        <button class="btn btn-success" onclick="showAddStudentModal()"><span>➕</span> 添加学生</button>
+                        <button class="btn btn-info" onclick="exportGrades()"><span>📤</span> 导出成绩</button>
+                    </div>
+                </div>
+
+                <!-- 成绩查看时间段 -->
+                <div id="openDateWrap" class="open-date-bar">
+                    <label>成绩查看时间段：</label>
+                        <input type="datetime-local" id="startDate">
+                                至
+                    <input type="datetime-local" id="endDate">
+                 <button class="btn btn-small btn-primary" onclick="saveOpenDate()">保存</button>
+                </div>
+
+                <!-- 统计 -->
+                <div class="stats-container">
+                    <div class="stat-card"><div class="stat-number" id="totalStudents">0</div><div class="stat-label">学生总数</div></div>
+                    <div class="stat-card"><div class="stat-number" id="avgScore">-</div><div class="stat-label">平均分</div></div>
+                    <div class="stat-card"><div class="stat-number" id="maxScore">-</div><div class="stat-label">最高分</div></div>
+                    <div class="stat-card"><div class="stat-number" id="minScore">-</div><div class="stat-label">最低分</div></div>
+                </div>
+
+                <!-- 提示 -->
+                <div class="alert alert-success" id="successAlert"></div>
+                <div class="alert alert-error" id="errorAlert"></div>
+
+                <!-- 学生列表 -->
+                <div class="student-list">
+                    <div class="table-container">
+                        <table id="studentTable">
+                            <thead><tr><th>学号</th><th>姓名</th><th>班级</th><th>成绩</th><th>操作</th></tr></thead>
+                            <tbody id="studentTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="empty-state" id="emptyState" style="display:none;">
+                        <div class="empty-icon">📚</div>
+                        <div class="empty-text">暂无学生信息</div>
+                        <div class="empty-hint">请先导入学生列表或添加单个学生</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 添加学生 -->
+    <!-- 添加学生弹窗 -->
+<div class="modal" id="addStudentModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="addStudentModalTitle">添加学生</h3>
+            <span class="close" onclick="closeModal('addStudentModal')">&times;</span>
+        </div>
+        <form id="addStudentForm">
+            <div class="form-group"><label>学号</label><input type="text" id="studentId" required></div>
+            <div class="form-group"><label>姓名</label><input type="text" id="studentName" required></div>
+            <div class="form-group"><label>班级</label><input type="text" id="studentClass" required></div>
+            <div class="form-group"><label>成绩（可选）</label><input type="number" id="studentScore" min="0" max="100"></div>
+            <div class="form-actions">
+                <button type="button" class="btn" onclick="closeModal('addStudentModal')">取消</button>
+                <button type="submit" class="btn btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+    <!-- 编辑成绩 -->
+    <div class="modal" id="editGradeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">编辑成绩</h3>
+                <span class="close" onclick="closeModal('editGradeModal')">&times;</span>
+            </div>
+            <form id="editGradeForm">
+                <div class="form-group"><label>学生姓名</label><input type="text" id="editStudentName" readonly></div>
+                <div class="form-group"><label>成绩</label><input type="number" id="editStudentScore" min="0" max="100" required></div>
+                <div class="form-actions">
+                    <button type="button" class="btn" onclick="closeModal('editGradeModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 导入文件 -->
+    <div class="modal" id="importModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="importModalTitle">导入文件</h3>
+                <span class="close" onclick="closeModal('importModal')">&times;</span>
+            </div>
+            <div class="file-upload-area" id="fileUploadArea">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">点击或拖拽文件到此处上传</div>
+                <div class="upload-hint">支持 Excel (.xlsx, .xls) 和 CSV 格式</div>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn" onclick="closeModal('importModal')">取消</button>
+                <button type="button" class="btn btn-primary" onclick="confirmImport()">确认导入</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="successToast" class="toast-success">
+        <div class="toast-content">✅ 更改成功</div>
+    </div>
+
+    <!-- 错误提示弹窗 -->
+<div id="errorToast" class="toast-error">
+  <div class="toast-content">❌ 输入无效</div>
+</div>
+
+    <script src="{{ url_for('static', filename='js/teacher.js') }}"></script>
+</body>
+</html>

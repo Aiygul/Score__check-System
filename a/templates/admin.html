@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员中心</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body>
+    <header class="top-bar">
+        <h1>管理员中心</h1>
+        <button class="btn-logout" onclick="logout()">退出</button>
+    </header>
+
+    <main class="wrap">
+        <!-- 标签页 -->
+        <div class="tab-head">
+            <span class="active" data-tab="course">课程管理</span>
+            <span data-tab="teacher">教师管理</span>
+            <span data-tab="student">学生管理</span>
+        </div>
+
+        <!-- 工具栏 -->
+        <div class="tool-bar">
+            <input id="searchIpt" placeholder="关键字搜索" />
+            <button class="btn btn-primary" onclick="addRow()">+ 新增</button>
+        </div>
+
+        <!-- 表格容器 -->
+        <div class="table-box">
+            <table id="dataTable">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+            <div id="empty" class="empty">暂无数据</div>
+        </div>
+
+        <!-- 翻页 -->
+        <div class="pagination" id="pagination"></div>
+    </main>
+
+    <!-- 编辑弹窗 -->
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3 id="modalTitle">编辑</h3>
+            <form id="editForm"></form>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

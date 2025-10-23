@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成绩查询系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}">
+</head>
+<body class="loading">
+    <div class="wrap">
+        <div class="tab-head">
+            <span data-role="admin">管理员登录</span>
+            <span data-role="teacher">教师登录</span>
+            <span data-role="student">学生登录</span>
+        </div>
+
+        <div class="tab-body">
+            <div class="login-pane" id="admin">
+                <h2>管理员登录</h2>
+                <form onsubmit="return login('admin',this)">
+                    <input name="id" placeholder="请输入管理员账号" required>
+                    <input type="password" name="pwd" placeholder="请输入密码" required>
+                    <button>登 录</button>
+                </form>
+                <div class="extra-links">
+                    <a href="javascript:;" onclick="showContact()">忘记密码?联系我们</a>
+                </div>
+            </div>
+            <div class="login-pane" id="teacher">
+                <h2>教师登录</h2>
+                <form onsubmit="return login('teacher',this)">
+                    <input name="id" placeholder="请输入教职工号" required>
+                    <input type="password" name="pwd" placeholder="请输入密码" required>
+                    <button>登 录</button>
+                </form>
+                <div class="extra-links">
+                    <a href="javascript:;" onclick="showContact()">忘记密码?联系我们</a>
+                </div>
+            </div>
+            <div class="login-pane" id="student">
+                <h2>学生登录</h2>
+                <form onsubmit="return login('student',this)">
+                    <input name="id" placeholder="请输入学号" required>
+                    <input type="password" name="pwd" placeholder="请输入密码" required>
+                    <button>登 录</button>
+                </form>
+                <div class="extra-links">
+                    <a href="javascript:;" onclick="showContact()">忘记密码?联系我们</a>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+<!-- 联系我们弹层 -->
+<div class="modal" id="contactModal" onclick="closeContactIfOutside(event)">
+  <div class="modal-content contact-modal">
+    <span class="close" onclick="closeContact()">&times;</span>
+    <h3>联系我们</h3>
+    <div class="contact-line">
+      <label>管理员手机：</label>
+      <input id="adminPhone" value="13800000000" readonly>
+      <button class="copy-btn" onclick="copyText('adminPhone')">复制</button>
+    </div>
+    <div class="contact-line">
+      <label>管理员邮箱：</label>
+      <input id="adminEmail" value="admin@xx.com" readonly>
+      <button class="copy-btn" onclick="copyText('adminEmail')">复制</button>
+    </div>
+    <div class="contact-tips">如遇密码问题，请通过以上方式联系管理员</div>
+  </div>
+</div>
+<script>
+/* ---------- 标签切换 ---------- */
+const head  = document.querySelector('.tab-head');
+const panes = document.querySelectorAll('.login-pane');
+head.addEventListener('click', e => {
+    const t = e.target.dataset.role;
+    if(!t) return;
+    panes.forEach(p => p.classList.remove('active'));
+    document.getElementById(t).classList.add('active');
+    head.querySelectorAll('span').forEach(s => s.classList.remove('active'));
+    e.target.classList.add('active');
+});
+
+const params = new URLSearchParams(location.search);
+const lastRole = params.get('role') || localStorage.getItem('role') || 'admin';
+const targetTab = head.querySelector(`span[data-role="${lastRole}"]`);
+if (targetTab) targetTab.click();
+else head.children[0].click();
+
+document.body.classList.remove('loading');
+
+/* ---------- 登录 ---------- */
+async function login(role, form){
+    event.preventDefault();
+    const id  = form.id.value.trim();
+    const pwd = form.pwd.value.trim();
+
+    const apiMap = {
+        admin:   'http://127.0.0.1:5000/api/admin/login',
+        teacher: 'http://127.0.0.1:5000/api/teacher/login',
+        student: 'http://127.0.0.1:5000/api/student/login'
+    };
+
+    try{
+        const res = await fetch(apiMap[role], {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({id, pwd})
+        });
+        const data = await res.json();
+        if(data.msg === 'ok'){
+            localStorage.setItem('uid', id);
+            localStorage.setItem('role', role);
+            if (role === 'teacher') location.href = '/teacher';
+            else if(role === 'admin') location.href = '/admin';
+            else                   location.href = '/student';
+        }else{
+            alert('账号或密码错误！');
+            
+            location.href = '/?role=' + role;   
+        }
+    }catch(err){
+        alert('网络错误：'+err);
+        location.href = '/?role=' + role;
+    }
+    return false;
+
+}
+
+/* ---------- 联系我们弹层 ---------- */
+function showContact(){
+  document.getElementById('contactModal').style.display = 'block';
+}
+function closeContact(){
+  document.getElementById('contactModal').style.display = 'none';
+}
+function closeContactIfOutside(e){
+  if(e.target.classList.contains('modal')) closeContact();
+}
+function copyText(id){
+  const inp = document.getElementById(id);
+  inp.select();
+  document.execCommand('copy');
+  alert('已复制：' + inp.value);
+}
+
+</script>
+</body>
+</html>

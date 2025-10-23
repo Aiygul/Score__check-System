@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生成绩查询</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+</head>
+<body>
+    <div class="wrap">
+        <header class="top-bar">
+            <h1>成绩查询系统</h1>
+            <div class="user-info">
+                <span id="stuName"></span>
+                <button class="btn-logout" onclick="logout()">退出</button>
+            </div>
+        </header>
+
+        <main class="main-box">
+            <!-- 成绩区域 -->
+            <section class="score-section">
+                <h2>我的成绩</h2>
+                <table class="score-table" id="scoreTable">
+                    <thead>
+                        <tr>
+                            <th>课程ID</th>
+                            <th>课程名称</th>
+                            <th>任课教师</th>
+                            <th>成绩</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scoreTbody"></tbody>
+                </table>
+                <div class="empty" id="scoreEmpty" style="display:none;">暂无成绩数据</div>
+            </section>
+
+            <!-- 个人信息区域 -->
+            <section class="info-section">
+                <h2>个人信息<span class="readonly">（只读）</span></h2>
+                <div class="info-grid" id="infoGrid"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 教师详情弹层 -->
+    <div class="modal" id="teacherModal" onclick="closeIfOutside(event)">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3 id="modalTitle">教师信息</h3>
+            <div class="info-line">
+                <label>姓名：</label>
+                <input id="tName" readonly>
+            </div>
+            <div class="info-line">
+                <label>邮箱：</label>
+                <input id="tEmail" readonly>
+            </div>
+            <div class="info-line">
+                <label>电话：</label>
+                <input id="tPhone" readonly>
+            </div>
+            <div class="btn-group">
+                <button class="btn" onclick="copyAll()">一键复制</button>
+                <button class="btn" onclick="closeModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/student.js') }}"></script>
+</body>
+</html>
